@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>2027 小羊日历</title>
+    
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+    
+    
+      .rank-bar { display: flex; gap: 10px; justify-content: center; padding: 12px 16px 4px; flex-wrap: wrap; }
+      .rank-btn { font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; color: var(--on-theme);
+        background: var(--theme); border: none; border-radius: 999px; padding: 8px 16px; min-height: 36px;
+        box-shadow: 0 4px 14px rgba(90, 60, 20, 0.15); }
+      .rank-btn.ghost { background: var(--card); color: var(--ink-soft); border: 1.5px solid var(--line); box-shadow: none; }
+      .rank-tabs { display: flex; gap: 8px; margin: 10px 0 12px; }
+      .rank-tab { font-family: inherit; font-size: 14px; cursor: pointer; border-radius: 999px; padding: 6px 14px; min-height: 32px;
+        background: var(--bg); color: var(--ink-soft); border: 1.5px solid var(--line); }
+      .rank-tab.on { background: var(--theme); color: var(--on-theme); border-color: transparent; font-weight: 700; }
+      .rank-my { background: var(--bg); border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 15px; margin-bottom: 10px; }
+      .rank-list { list-style: none; margin: 0; padding: 0; }
+      .rank-list li { display: flex; align-items: baseline; gap: 10px; padding: 7px 2px; border-bottom: 1px dashed var(--line); font-size: 15px; }
+      .rank-list li:last-child { border-bottom: none; }
+      .rank-no { width: 30px; flex: 0 0 auto; font-weight: 700; color: var(--theme-deep); }
+      .rank-name { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .rank-score { flex: 0 0 auto; color: var(--ink-soft); }
+      .rank-note { color: var(--ink-soft); font-size: 14px; padding: 8px 0; }
+
+      .auth-note { font-size: 13.5px; line-height: 1.65; color: var(--ink-soft); margin: 4px 0 12px; }
+      .auth-input { width: 100%; box-sizing: border-box; font-family: inherit; font-size: 16px; padding: 11px 14px; margin: 0 0 10px; border-radius: 14px; border: 1.5px solid var(--border, #e5d9c8); background: #fffdf8; color: var(--ink); }
+      .auth-row { display: flex; gap: 10px; margin-top: 4px; }
+      .auth-primary { flex: 1; font-family: inherit; font-size: 15.5px; font-weight: 700; padding: 11px 0; border: none; border-radius: 999px; background: var(--theme); color: var(--on-theme); cursor: pointer; }
+      .auth-ghost { flex: 1; font-family: inherit; font-size: 15.5px; padding: 11px 0; border-radius: 999px; background: transparent; border: 1.5px solid var(--theme); color: var(--ink); cursor: pointer; }
+      .auth-msg { font-size: 13px; min-height: 18px; color: #b3543f; margin: 10px 0 0; }
+
+      /* 兼容旧内核（华为/安卓 WebView）：去掉点按高亮与聚焦橙框 */
+      * { -webkit-tap-highlight-color: transparent; }
+      button:focus { outline: none; }
+    </style>
+    <style>
+      @font-face {
+        font-family: "JasonHandwriting1";
+        src: url("assets/jason1.woff2") format("woff2");
+        font-weight: 400 700;
+        font-style: normal;
+        font-display: swap;
+      }
+      :root {
+        color-scheme: light dark;
+        --bg: #f7f1e3;
+        --bg-dot: #ecdfc6;
+        --ink: #4a3628;
+        --ink-soft: #85705f;
+        --card: #fffdf6;
+        --line: #e7d9bf;
+        /* 当月主题色（JS 按当月小羊切换；默认草原绿，低饱和粉彩） */
+        --theme: #dcead2;
+        --theme-bar: #a9c496;
+        --theme-deep: #5d7a4a;
+        --cell: #f7ecd7;
+        --on-theme: #2f421f;
+        --on-theme-dim: rgba(47, 66, 31, 0.55);
+        --sel-bg: #fffdf8;
+        --sel-ink: #5d7a4a;
+        --gold: #dfae5e;
+        --shadow: 0 22px 44px rgba(94, 58, 32, 0.16), 0 4px 12px rgba(94, 58, 32, 0.1);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #241b16;
+          --bg-dot: #30241d;
+          --ink: #f2e4d5;
+          --ink-soft: #bfa48f;
+          --card: #2f241e;
+          --cell: #403128;
+          --line: #4a382e;
+          --shadow: 0 22px 44px rgba(0, 0, 0, 0.45), 0 4px 12px rgba(0, 0, 0, 0.35);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { scrollbar-gutter: stable; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        font-family: "JasonHandwriting1", cursive;
+        background: var(--bg);
+        background-image: radial-gradient(var(--bg-dot) 1.1px, transparent 1.2px);
+        background-size: 22px 22px;
+        color: var(--ink);
+        -webkit-font-smoothing: antialiased;
+      }
+      /* 全页统一只用清松手写体1（JasonHandwriting1）：标题、月份、星期、日期数字、
+         农历、按钮、记录弹窗、英文行全部同一字体，不再混用其他字体 */
+
+      .wrap { max-width: 1060px; margin: 0 auto; padding: 30px 18px 56px; }
+
+      /* ---------- header ---------- */
+      header.top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+      .title-block h1 { font-size: clamp(34px, 6vw, 52px); font-weight: 700; line-height: 1.05; margin: 2px 0 0; letter-spacing: 0.02em; }
+      .title-block h1 .yr { color: var(--theme-deep); }
+      .title-block .sub { color: var(--ink-soft); font-size: 15px; margin: 0; }
+      .title-block .script-line { font-size: 15px; font-weight: 600; letter-spacing: 0.05em; color: var(--theme-deep); margin: 0; }
+      .today-btn {
+        position: fixed; top: calc(64px + env(safe-area-inset-top, 0px)); right: 16px; z-index: 50;
+        font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+        color: var(--on-theme); background: var(--theme); border: none; border-radius: 999px;
+        padding: 9px 18px; min-height: 40px; box-shadow: 0 6px 14px rgba(94, 58, 32, 0.25);
+      }
+      .today-btn:active { transform: translateY(1px); }
+      .sound-btn { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px)); right: 16px; z-index: 50;
+        font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+        color: var(--on-theme); background: var(--theme); border: none; border-radius: 999px;
+        padding: 8px 14px; min-height: 36px; box-shadow: 0 4px 14px rgba(90, 60, 20, 0.18); }
+      .sound-btn:active { transform: translateY(1px); }
+      .today-btn[hidden] { display: none; }
+
+      /* ---------- layout ---------- */
+      .stage { display: grid; grid-template-columns: minmax(0, 440px); justify-content: center; align-items: start; }
+      @media (max-width: 820px) { .stage { grid-template-columns: minmax(0, 1fr); } .tin-col { max-width: 440px; margin: 0 auto; width: 100%; } }
+
+      /* ---------- the calendar card（竖版，高度随内容自适应） ---------- */
+      .tin-col { position: relative; }
+      .tin {
+        position: relative; border-radius: 34px; overflow: hidden;
+        background: var(--card); box-shadow: var(--shadow);
+        display: flex; flex-direction: column;
+        /* 高度自适应：不再钉死 9:16，卡片高度由内容决定——
+           日期格 6 行 + 下方记录条有几行就多高，记录再多也只是把卡片撑高，绝不遮挡日期 */
+        margin: 0 auto; width: 100%;
+      }
+      /* 切月时卡片本体纹丝不动：不做整卡翻转/位移动画，翻页反馈只在右下角卷角上 */
+
+      /* ---------- pasture (top) ---------- */
+      /* 牧场贴紧卡片顶部：占卡片高 40%，比旧版更高、留白更少；
+         图按高撑满（object-fit: cover），纵向全图可见、只裁左右两边一点，栅栏的纵向位置不变 */
+      /* 牧场高度改由宽高比决定（原 9:16 卡片的 40% 高，比例不变），卡片总高随下方内容自适应 */
+      .pen { position: relative; flex: 0 0 auto; height: 0; padding-top: 71.111%; min-height: 0; overflow: hidden; background: #dcead2; }
+      .pasture-img { position: absolute; top: 0; right: 0; bottom: 0; left: 0; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; object-position: 50% 50%; }
+      .sheep-stage { position: absolute; top: 0; right: 0; bottom: 0; left: 0; inset: 0; z-index: 3; }
+      .sheep { position: absolute; background: none; border: none; padding: 0; min-height: 0; line-height: 0; cursor: pointer; transform-origin: 50% 100%; }
+      .sheep img { width: 100%; height: auto; display: block; filter: drop-shadow(0 3px 2px rgba(70, 90, 40, 0.25)); }
+      /* 两层动效分开：常驻动态由每只羊自己的 GIF 循环承担（在场全员都在动）；
+         入场动效只有这一层——切月时当月新羊用 popIn 从无到有登场，老羊不重播入场。 */
+      .sheep.newbie.pop img { animation: popIn 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+      @keyframes popIn { 0% { transform: scale(0) translateY(18px); opacity: 0; } 100% { transform: scale(1) translateY(0); opacity: 1; } }
+
+      .bubble {
+        position: absolute; z-index: 6; top: 10px; left: 50%; transform: translateX(-50%) scale(0.7);
+        background: var(--card); color: var(--ink); border: 2px solid var(--ink);
+        font-size: 16px; font-weight: 600; padding: 4px 14px; border-radius: 999px;
+        opacity: 0; pointer-events: none; transition: opacity 0.18s ease, transform 0.18s ease; white-space: nowrap;
+      }
+      .bubble.show { opacity: 1; transform: translateX(-50%) scale(1); }
+      .pen-count { position: absolute; z-index: 5; left: 12px; top: 10px; font-size: 12.5px; font-weight: 700; color: #476b34;
+        background: rgba(255, 253, 246, 0.85); padding: 3px 10px; border-radius: 999px; }
+
+      /* ---------- calendar (bottom)：照 2 月设计稿——奶油底 + 主题色花朵月份条 + 圆角浅格 ---------- */
+      .label { position: relative; flex: 0 0 auto; display: flex; flex-direction: column; background: var(--card); color: var(--ink); padding: 0 16px 48px; }
+      /* 月份条：主题色横条，压在牧场图下沿，两端花朵点缀，白字 */
+      .month-bar {
+        position: relative; z-index: 4; flex: 0 0 auto;
+        margin: -19px auto 8px; width: 96%;
+        display: flex; align-items: center; justify-content: center; gap: 10px;
+        background: var(--theme-bar); background: linear-gradient(180deg, var(--bar-top, var(--theme-bar)), var(--theme-bar));
+        border-radius: 999px; padding: 8px 12px 9px;
+        box-shadow: 0 7px 16px rgba(94, 58, 32, 0.22);
+        color: #fffdf8; transition: background 0.35s ease;
+      }
+      .month-bar .bar-title { font-size: 21px; font-weight: 700; line-height: 1.15; letter-spacing: 0.01em; text-shadow: 0 1px 3px rgba(96, 42, 20, 0.28); white-space: nowrap; }
+      .month-bar .bar-title small { font-size: 13px; font-weight: 400; opacity: 0.9; margin-left: 6px; }
+      /* 月份条两端的花草是按钮：照设计稿的花朵小方片，左簇回上月、右簇去下月 */
+      .bar-nav { flex: 0 0 auto; border: none; cursor: pointer; background: rgba(255, 253, 248, 0.35); border-radius: 9px; padding: 3px 5px; line-height: 0; transition: transform 0.15s ease, background 0.15s ease, opacity 0.15s ease; }
+      .bar-nav svg { width: 26px; height: 17px; display: block; }
+      .bar-nav.flip svg { transform: scaleX(-1); }
+      .bar-nav:not(:disabled):hover { transform: scale(1.06); background: rgba(255, 253, 248, 0.55); }
+      .bar-nav:not(:disabled):active { transform: scale(0.94); }
+      .bar-nav:disabled { opacity: 0.35; cursor: default; }
+      .week-head, .grid { display: grid; grid-template-columns: repeat(7, 1fr); column-gap: 4px; }
+      .week-head span { text-align: center; font-size: 14px; font-weight: 600; letter-spacing: 0.08em; padding: 2px 0 5px; color: var(--theme-deep); opacity: 0.72; }
+      .week-head span:last-child { opacity: 1; }
+      /* 日期格行数按当月实际周数自适应（--rows 由 JS 按当月起始星期 + 天数算出，5 或 6 行）：
+         每行定高装得下日期+农历+圆点；5 周的月份不再硬撑出一整行空白，卡片高度随月份内容变。
+         下方记录条在正常流里排在日期格之后，记录变多时卡片整体长高，日期格永远完整不被压、不溢出 */
+      .grid { row-gap: 4px; flex: 0 0 auto; grid-template-rows: repeat(var(--rows, 6), 54px); position: relative; z-index: 1; }
+      .cell {
+        position: relative; border: none; background: var(--cell); cursor: pointer; color: var(--ink);
+        font-family: inherit; padding: 3px 0 2px; border-radius: 11px; min-height: 0; height: 100%; overflow: hidden;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+      }
+      .cell:hover { filter: brightness(0.97); }
+      .cell.sun { background: #f7f0e4; background: var(--cell-sun, #f7f0e4); }
+      .cell.sun .d { color: var(--theme-deep); }
+      .cell .d { font-family: "JasonHandwriting1", cursive; font-size: 21px; font-weight: 700; line-height: 1; width: 25px; height: 25px; border-radius: 50%;
+        display: inline-flex; align-items: center; justify-content: center; position: relative; z-index: 1; }
+      .cell .l { font-size: 11.5px; line-height: 1.3; color: var(--ink-soft); z-index: 1; white-space: nowrap; }
+      .cell .l.fest { font-weight: 700; color: var(--theme-deep); }
+      .cell .dots { display: flex; gap: 3px; height: 5px; margin-top: 1px; z-index: 1; }
+      .cell .dots i { width: 5px; height: 5px; border-radius: 50%; display: block; background: var(--theme-deep); opacity: 0.65; }
+      .cell.selected { background: var(--theme-bar); background: var(--cell-sel, var(--theme-bar)); box-shadow: 0 3px 8px rgba(60, 30, 0, 0.14); }
+      .cell.selected .d { background: var(--theme-deep); color: #fffdf8; }
+      .cell.today .d { box-shadow: 0 0 0 2px var(--gold); }
+      .cell.empty { pointer-events: none; background: none; }
+      /* 下方记录条：独立一层（position + z-index 高于日期格、底色不透明），
+         与日期格之间留 12px 间距，只在正常流里往下排，绝不压住日期格；
+         有记录时把这一天的全部小事逐条列全，不再截断成「等 N 件」 */
+      .day-strip {
+        position: relative; z-index: 3; flex: 0 0 auto; display: flex; align-items: flex-start; gap: 9px; text-align: left;
+        margin-top: 12px; padding: 10px 12px; min-height: 44px; width: 100%;
+        background: #fbf6ec; background: var(--strip-bg, #fbf6ec);
+        border: 1.5px solid var(--theme-deep); border-color: var(--strip-border, var(--theme-deep));
+        border-radius: 14px; cursor: pointer; font-family: inherit; color: var(--ink);
+        box-shadow: 0 3px 8px rgba(94, 58, 32, 0.07);
+      }
+      .day-strip .strip-ico { flex: 0 0 auto; line-height: 0; color: var(--theme-deep); margin-top: 2px; }
+      .day-strip .strip-ico svg { width: 19px; height: 19px; display: block; }
+      .day-strip .strip-txt { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.4; display: flex; flex-direction: column; gap: 3px; }
+      .day-strip .strip-txt b { color: var(--theme-deep); }
+      .day-strip .strip-entry { display: flex; align-items: flex-start; gap: 6px; }
+      .day-strip .strip-entry i { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto; margin-top: 6px; display: block; }
+      .day-strip .strip-entry span { flex: 1; min-width: 0; word-break: break-word; }
+      .day-strip .strip-add { flex: 0 0 auto; font-size: 13.5px; font-weight: 700; color: var(--theme-deep); white-space: nowrap; margin-top: 1px; }
+      .flip-hint { text-align: center; font-size: 11px; color: var(--ink-soft); letter-spacing: 0.18em; margin: 8px 0 0; }
+
+      /* 卷页角翻页：只有右下角一个，干净的卷角，不带花草 */
+      .corner {
+        position: absolute; bottom: 0; z-index: 6; width: 42px; height: 42px; min-height: 42px; border: none; cursor: pointer; padding: 0;
+        display: flex; align-items: flex-end; background: none;
+        transition: transform 0.15s ease, opacity 0.15s ease;
+      }
+      .corner svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 -2px 3px rgba(60, 30, 0, 0.18)); }
+      .corner.next { right: 0; justify-content: flex-end; }
+      .corner:not(:disabled):hover { transform: scale(1.1); }
+      .corner:not(:disabled):active { transform: scale(0.94); }
+      .corner:disabled { opacity: 0.3; cursor: default; }
+      /* 翻页效果只剩这一个：切到下月时卷角自己掀一下，卡片、牧场、日历格都不动 */
+      .corner.next.curling svg { animation: curlFlip 0.45s ease; transform-origin: 100% 100%; }
+      @keyframes curlFlip { 0% { transform: scale(1) rotate(0deg); } 35% { transform: scale(1.55) rotate(-6deg); } 100% { transform: scale(1) rotate(0deg); } }
+      /* ---------- 记录弹窗：平时不显示，点下方记录条「记一笔」才弹出 ---------- */
+      .modal-overlay { position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; z-index: 200; background: rgba(64, 42, 20, 0.42);
+        display: flex; align-items: center; justify-content: center; overflow-y: auto; padding: 20px 16px; }
+      .panel { position: relative; width: min(520px, 100%); background: var(--card); border-radius: 22px; padding: 22px 22px 18px; box-shadow: 0 24px 54px rgba(60, 30, 0, 0.3); animation: modalIn 0.22s ease; }
+      @keyframes modalIn { from { transform: translateY(14px) scale(0.98); opacity: 0; } to { transform: none; opacity: 1; } }
+      .modal-close { position: absolute; top: 10px; right: 10px; width: 38px; height: 38px; min-height: 38px; border: none; border-radius: 50%;
+        background: var(--bg); color: var(--ink-soft); font-size: 20px; line-height: 1; cursor: pointer;
+        display: flex; align-items: center; justify-content: center; }
+      .modal-close:hover { color: #bc3524; background: rgba(188, 53, 36, 0.08); }
+      .panel .date-big { padding-right: 36px; }
+      .panel .date-big { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+      .panel .date-big .num { font-size: 32px; font-weight: 700; line-height: 1; }
+      .panel .date-big .wk { font-size: 16px; font-weight: 700; }
+      .badge { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 10px; }
+      .badge.today { background: var(--gold); color: #4d3200; }
+      .badge.fest { background: var(--theme); color: var(--on-theme); }
+      .panel .lunar-line { color: var(--ink-soft); font-size: 14px; margin: 7px 0 0; }
+      .panel h3 { font-size: 14px; letter-spacing: 0.06em; color: var(--ink-soft); margin: 20px 0 10px; display: flex; justify-content: space-between; align-items: baseline; }
+      .panel h3 .count { font-weight: 600; letter-spacing: 0; }
+      .entries { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+      .entry { display: flex; align-items: center; gap: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 13px; padding: 9px 8px 9px 13px; }
+      .entry .dot { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }
+      .entry .txt { flex: 1; font-size: 15px; line-height: 1.45; word-break: break-all; }
+      .entry .tagname { font-size: 11.5px; color: var(--ink-soft); flex: 0 0 auto; }
+      .entry .del { width: 36px; height: 36px; border-radius: 50%; border: none; background: none; color: var(--ink-soft); font-size: 17px; cursor: pointer; flex: 0 0 auto; }
+      .entry .del:hover { color: #bc3524; background: rgba(188, 53, 36, 0.08); }
+      .empty-note { color: var(--ink-soft); font-size: 14px; margin: 2px 0 0; }
+      .lock-note { display: flex; gap: 9px; align-items: flex-start; background: var(--bg); border: 1px dashed var(--line); border-radius: 13px; padding: 12px 14px; font-size: 14px; color: var(--ink-soft); line-height: 1.55; margin-top: 4px; }
+      [hidden] { display: none !important; }
+      .add-form { margin-top: 14px; }
+      .add-row { display: flex; gap: 8px; }
+      .add-row input[type="text"] { flex: 1; min-width: 0; font-family: inherit; font-size: 15px; color: var(--ink);
+        background: var(--bg); border: 2px solid var(--line); border-radius: 13px; padding: 9px 13px; min-height: 44px; }
+      .add-row input[type="text"]:focus { outline: none; border-color: var(--theme); }
+      .add-btn { font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer; border: none; border-radius: 13px;
+        background: var(--theme); color: var(--on-theme); padding: 0 20px; min-height: 44px; flex: 0 0 auto; }
+      .add-btn:disabled { opacity: 0.4; cursor: default; }
+      .tag-row { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 10px; }
+      .tag-chip { font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; border-radius: 999px; padding: 5px 13px; min-height: 36px;
+        border: 2px solid var(--line); background: var(--card); color: var(--ink-soft); display: inline-flex; align-items: center; gap: 6px; }
+      .tag-chip i { width: 8px; height: 8px; border-radius: 50%; display: block; }
+      .tag-chip.on { border-color: currentColor; background: var(--bg); color: var(--ink); }
+      .month-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+      .month-list li { border-top: 1px solid var(--line); }
+      .month-list button { width: 100%; display: flex; gap: 10px; align-items: baseline; background: none; border: none; cursor: pointer;
+        font-family: inherit; color: var(--ink); text-align: left; padding: 10px 4px; min-height: 44px; font-size: 14.5px; }
+      .month-list .ml-date { font-size: 15px; font-weight: 600; color: var(--theme-deep); flex: 0 0 auto; width: 66px; white-space: nowrap; }
+      .month-list .ml-items { color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .foot { text-align: center; color: var(--ink-soft); font-size: 13px; margin-top: 34px; }
+      .foot .en-line { font-size: 14px; font-weight: 600; letter-spacing: 0.04em; color: var(--theme-deep); }
+
+      /* 窄屏收紧日历区，保证 6 行月份也装得下 */
+      @media (max-width: 460px) {
+        .label { padding: 0 12px 38px; }
+        .month-bar { margin: -16px auto 4px; padding: 6px 10px 7px; }
+        .month-bar .bar-title { font-size: 19px; }
+        .week-head span { padding-bottom: 3px; }
+        .grid { grid-template-rows: repeat(var(--rows, 6), 48px); }
+        .cell { min-height: 0; padding-top: 2px; }
+        .cell .d { width: 23px; height: 23px; font-size: 19px; }
+        .corner { width: 36px; height: 36px; min-height: 36px; }
+        .cell .l { line-height: 1.15; }
+        .day-strip { margin-top: 10px; padding: 8px 10px; min-height: 40px; }
+        .flip-hint { display: none; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .sheep, .sheep img, .corner svg, .modal-overlay .panel { animation: none !important; margin: auto; width: 100%; max-height: calc(100vh - 40px); overflow-y: auto; }
+      .modal-close-bottom { display: block; width: 100%; margin-top: 16px; padding: 11px 0; min-height: 44px; font-family: inherit; font-size: 16px; cursor: pointer; color: var(--ink-soft); background: var(--bg); border: 1.5px solid var(--line); border-radius: 12px; }
+      }
+    
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <button class="today-btn" id="todayBtn" type="button" hidden>回到今天</button>
+      <button class="sound-btn" id="soundBtn" type="button">♪ 音乐：开</button>
+      <header class="top">
+        <div class="title-block">
+          <p class="script-line">A Year of Little Sheep</p>
+          <h1><span class="yr">2027</span> 小羊日历</h1>
+        </div>
+      </header>
+
+      <div class="stage">
+        <div class="tin-col">
+          <div class="tin" id="tin">
+            <div class="pen" id="pen">
+              <img class="pasture-img" src="./assets/pasture.jpg" alt="上方一道半弧形木栅栏、下方开阔草地的空牧场，远处是青山和太阳" />
+              <span class="pen-count" id="penCount"></span>
+              <div class="bubble" id="bubble">咩～</div>
+              <div class="sheep-stage" id="sheepStage"></div>
+            </div>
+
+            <div class="label">
+              <div class="month-bar">
+                <button class="bar-nav" id="prevBtn" type="button" aria-label="上个月">
+                  <svg viewBox="0 0 36 24" aria-hidden="true">
+                    <path d="M7 23 q-1 -8 -4 -13 M13 23 q0 -9 -2 -14" stroke="#7ba466" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+                    <path d="M24 23 q0 -4 -1 -6" stroke="#7ba466" stroke-width="2" fill="none" stroke-linecap="round"/>
+                    <circle cx="21" cy="8" r="3" fill="var(--theme-deep)"/><circle cx="26.4" cy="5.8" r="3" fill="var(--theme-deep)"/><circle cx="28.6" cy="10.6" r="3" fill="var(--theme-deep)"/><circle cx="23.2" cy="13" r="3" fill="var(--theme-deep)"/><circle cx="24.8" cy="9.4" r="1.9" fill="#f7c948"/>
+                    <path d="M7 15 q-4 -1 -5 -5 q4 0 5 3 q1 -3 5 -3 q-1 4 -5 5z" fill="#7ba466"/>
+                  </svg>
+                </button>
+                <span class="bar-title"><span id="monthScript">January</span> <span id="monthYearNum">2027</span><small id="monthCnSmall">1月</small></span>
+                <button class="bar-nav flip" id="barNextBtn" type="button" aria-label="下个月">
+                  <svg viewBox="0 0 36 24" aria-hidden="true">
+                    <path d="M7 23 q-1 -8 -4 -13 M13 23 q0 -9 -2 -14" stroke="#7ba466" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+                    <path d="M24 23 q0 -4 -1 -6" stroke="#7ba466" stroke-width="2" fill="none" stroke-linecap="round"/>
+                    <circle cx="21" cy="8" r="3" fill="var(--theme-deep)"/><circle cx="26.4" cy="5.8" r="3" fill="var(--theme-deep)"/><circle cx="28.6" cy="10.6" r="3" fill="var(--theme-deep)"/><circle cx="23.2" cy="13" r="3" fill="var(--theme-deep)"/><circle cx="24.8" cy="9.4" r="1.9" fill="#f7c948"/>
+                    <path d="M7 15 q-4 -1 -5 -5 q4 0 5 3 q1 -3 5 -3 q-1 4 -5 5z" fill="#7ba466"/>
+                  </svg>
+                </button>
+              </div>
+              <div class="week-head" aria-hidden="true">
+                <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+              </div>
+              <div class="grid" id="grid" role="group" aria-label="当月日历"></div>
+              <button class="day-strip" id="dayStrip" type="button" aria-label="查看选中日期的记录">
+                <span class="strip-ico" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4 h13 a1 1 0 0 1 1 1 v14 a1 1 0 0 1 -1 1 H5 z"/><path d="M5 4 v16"/><path d="M2.5 8 h2.5 M2.5 12 h2.5 M2.5 16 h2.5"/><path d="M9.5 9.5 h6 M9.5 13.5 h4.5"/></svg>
+                </span>
+                <span class="strip-txt" id="stripTxt"></span>
+                <span class="strip-add" id="stripAdd">＋ 记一笔</span>
+              </button>
+              <p class="flip-hint">点右下角翻到下个月</p>
+              <div class="rank-bar">
+                <button class="rank-btn" id="accountBtn" type="button">登录 · 记录云同步</button>
+              </div>
+              <button class="corner next" id="nextBtn" type="button" aria-label="翻到下个月">
+                <svg viewBox="0 0 42 42" aria-hidden="true">
+                  <path d="M42 42 L42 14 Q26 16 18 24 Q15 32 15 42 Z" fill="rgba(94, 58, 32, 0.10)"/>
+                  <path d="M42 42 L42 20 Q30 21 23 28 Q19 33 18 42 Z" style="fill:var(--theme-bar)" opacity="0.9"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="modal-overlay" id="modalOverlay" hidden>
+        <section class="panel" role="dialog" aria-modal="true" aria-label="这一天的记录">
+          <button class="modal-close" id="modalClose" type="button" aria-label="关闭">×</button>
+          <div class="date-big">
+            <span class="num" id="pNum">1月1日</span>
+            <span class="wk" id="pWk">星期五</span>
+            <span class="badge today" id="pToday" hidden>今天</span>
+            <span class="badge fest" id="pFest" hidden></span>
+          </div>
+          <p class="lunar-line" id="pLunar"></p>
+
+          <h3>这一天的小事 <span class="count" id="pCount"></span></h3>
+          <ul class="entries" id="entryList"></ul>
+          <p class="empty-note" id="emptyNote">还没有记下什么。</p>
+
+          <div class="lock-note" id="lockNote" hidden>
+            <span>这一天还没到呢。等到了那天，再回来记一笔——小羊会替你守着这个日子。</span>
+          </div>
+          <p class="empty-note" id="fullNote" hidden>这一天已经记满 3 件小事啦。</p>
+
+          <form class="add-form" id="addForm" hidden>
+            <div class="add-row">
+              <input type="text" id="addInput" maxlength="40" placeholder="记一件小事，比如：给妈妈打电话" autocomplete="off" />
+              <button class="add-btn" id="addBtn" type="submit">记下</button>
+            </div>
+            <div class="tag-row" id="tagRow"></div>
+          </form>
+
+          <h3 id="monthListTitle">本月记录</h3>
+          <ul class="month-list" id="monthList"></ul>
+          <p class="empty-note" id="monthEmpty">这个月还没有记录。</p>
+        </section>
+      </div>
+
+      <p class="foot"><span class="en-line">see you in the year of the sheep</span><br />2027 · 丁未年 · 小羊日历 · v6</p>
+    </div>
+
+
+    <div class="modal-overlay" id="authOverlay" hidden>
+      <section class="panel" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+        <button class="modal-close" id="authClose" type="button" aria-label="关闭">×</button>
+        <h2 class="panel-title" id="authTitle">账号 · 云同步</h2>
+        <div id="authForm">
+          <p class="auth-note">登录后，你记的小事会存到云端，换手机、换浏览器也能看到。没登录时记录只存在这台设备上。</p>
+          <input class="auth-input" id="authEmail" type="email" placeholder="邮箱" autocomplete="email">
+          <input class="auth-input" id="authPass" type="password" placeholder="密码（至少 8 位）" autocomplete="current-password">
+          <div class="auth-row">
+            <button class="auth-primary" id="authSignIn" type="button">登录</button>
+            <button class="auth-ghost" id="authSignUp" type="button">注册新账号</button>
+          </div>
+          <p class="auth-msg" id="authMsg"></p>
+        </div>
+        <div id="authUser" hidden>
+          <p class="auth-note" id="authUserLine"></p>
+          <p class="auth-msg" id="authSyncLine"></p>
+          <div class="auth-row">
+            <button class="auth-ghost" id="authSignOut" type="button">退出登录</button>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script src="./assets/baa-data.js"></script>
+    <script src="./app.js"></script>
+    <script src="./cloud.js"></script>
+  
+    <div class="modal-overlay" id="rankOverlay" hidden>
+      <section class="panel" role="dialog" aria-modal="true" aria-label="全网小羊主人记录榜">
+        <button class="modal-close" id="rankClose" type="button" aria-label="关闭">×</button>
+        <h3 style="margin-top:2px">全网小羊主人记录榜</h3>
+        <div class="rank-my" id="rankMy">正在看看你的名次…</div>
+        <div class="rank-tabs" id="rankTabs">
+          <button class="rank-tab on" type="button" data-period="all">总榜</button>
+          <button class="rank-tab" type="button" data-period="month">月榜</button>
+          <button class="rank-tab" type="button" data-period="week">周榜</button>
+          <button class="rank-tab" type="button" data-period="day">日榜</button>
+        </div>
+        <ol class="rank-list" id="rankList"></ol>
+        <p class="rank-note" id="rankNote">正在加载榜单…</p>
+      </section>
+    </div>
+    <div class="modal-overlay" id="followOverlay" hidden>
+      <section class="panel" role="dialog" aria-modal="true" aria-label="关注作者">
+        <button class="modal-close" id="followClose" type="button" aria-label="关闭">×</button>
+        <h3 style="margin-top:2px">关注作者</h3>
+        <p class="rank-note" style="font-size:15px;line-height:1.7">点屏幕右上角的「···」，再点作者旁边的「关注」，就能关注作者啦。关注后有新版本和新玩法，第一时间就能看到。</p>
+      </section>
+    </div>
+</body>
+</html>
